@@ -5,6 +5,8 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.api.v1 import auth as auth_routes
+from app.api.v1 import companies as companies_routes
+from app.api.v1 import dashboard as dashboard_routes
 from app.core.config import get_settings
 from app.core.limiter import limiter
 
@@ -36,3 +38,5 @@ def health() -> dict[str, str]:
 
 
 app.include_router(auth_routes.router, prefix=settings.api_v1_prefix)
+app.include_router(companies_routes.router, prefix=settings.api_v1_prefix)
+app.include_router(dashboard_routes.router, prefix=settings.api_v1_prefix)

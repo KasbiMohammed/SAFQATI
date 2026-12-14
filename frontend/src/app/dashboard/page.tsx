@@ -1,61 +1,83 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { api, type AuthResponse } from "@/lib/api";
+import { AppShell } from "@/components/AppShell";
+import { api, type DashboardSummary } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+
+function KpiCard({ label, value }: { label: string; value: number | string }) {
+  return (
+    <Card>
+      <CardContent className="py-4">
+        <div className="text-2xl font-bold text-slate-900">{value}</div>
+        <div className="mt-1 text-sm text-muted">{label}</div>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function DashboardPage() {
   const { t } = useI18n();
-  const router = useRouter();
-  const [auth, setAuth] = useState<AuthResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     api
-      .me()
-      .then(setAuth)
-      .catch(() => router.replace("/login"))
-      .finally(() => setLoading(false));
-  }, [router]);
-
-  const logout = async () => {
-    await api.logout();
-    router.replace("/");
-  };
-
-  if (loading) return <main className="p-10">{t("common.loading")}</main>;
-  if (!auth) return null;
+      .dashboardSummary()
+      .then(setSummary)
+      .catch(() => setError(true));
+  }, []);
 
   return (
-    <main className="min-h-screen bg-slate-50">
-      <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
-        <span className="text-xl font-bold text-primary">{t("app.name")}</span>
-        <nav className="flex items-center gap-3">
-          <LanguageSwitcher />
-          <span className="text-sm text-slate-600">
-            {t("dashboard.welcome")}, {auth.user.full_name}
-            {auth.company ? ` — ${auth.company.name}` : ""}
-          </span>
-          <Button variant="secondary" onClick={logout}>
-            {t("nav.logout")}
-          </Button>
-        </nav>
-      </header>
-      <section className="mx-auto max-w-6xl px-6 py-8">
-        <h1 className="text-2xl font-bold">{t("dashboard.title")}</h1>
-        <Card className="mt-6">
-          <CardHeader>
-            <h2 className="font-semibold">{t("dashboard.title")}</h2>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted">{t("dashboard.empty")}</p>
-          </CardContent>
-        </Card>
-      </section>
-    </main>
+    <AppShell>
+      <h1 className="text-2xl font-bold">{t("dashboard.title")}</h1>
+
+      {error && <p className="mt-4 text-sm text-red-600">{t("common.error")}</p>}
+
+      {!summary ? (
+        <p className="mt-6 text-muted">{t("common.loading")}</p>
+      ) : (
+        <div className="mt-6 space-y-6">
+          {/* Profile health */}
+          <Card>
+            <CardHeader>
+              <h2 className="font-semibold">{t("dashboard.completeness")}</h2>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-4">
+                <div className="h-3 flex-1 overflow-hidden rounded-full bg-slate-200">
+                  <div
+                    className="h-full rounded-full bg-primary transition-all"
+                    style={{ width: `${summary.profile_completeness}%` }}
+                  />
+                </div>
+                <span className="text-sm font-medium">{summary.profile_completeness}%</span>
+              </div>
+              <p className="mt-2 text-xs text-muted">
+                {t("dashboard.completeness")} — {t("dashboard.empty")}
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* KPIs from real data */}
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <KpiCard label={t("dashboard.members")} value={summary.members_count} />
+            <KpiCard label={t("dashboard.activities")} value={summary.profile.activities_count} />
+            <KpiCard label={t("dashboard.references")} value={summary.profile.references_count} />
+            <KpiCard label={t("dashboard.certifications")} value={summary.profile.certifications_count} />
+          </div>
+
+          {/* Tenders / opportunities — Phase 3/5, honest zeros */}
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <KpiCard label={t("dashboard.tenders_total")} value={summary.tenders.total} />
+            <KpiCard label={t("dashboard.tenders_new")} value={summary.tenders.new} />
+            <KpiCard label={t("dashboard.tenders_matched")} value={summary.tenders.matched} />
+            <KpiCard label={t("dashboard.deadlines_soon")} value={summary.tenders.deadlines_soon} />
+          </div>
+          <p className="text-xs text-muted">{t("dashboard.coming_soon")}</p>
+        </div>
+      )}
+    </AppShell>
   );
 }

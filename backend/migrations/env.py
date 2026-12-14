@@ -9,7 +9,7 @@ from app.core.config import get_settings
 from app.core.database import Base
 
 # Import all models so they register on Base.metadata
-from app.models import company, user  # noqa: F401
+from app.models import company, profile, user  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", get_settings().database_url)

@@ -40,6 +40,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     }
     throw new ApiError(detail, res.status);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -50,6 +51,84 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
+}
+
+export interface CompanyProfile {
+  id: string;
+  presentation: string | null;
+  sectors: string[];
+  products_services: string[];
+  geographic_zones: string[];
+  tender_types: string[];
+  amount_min: number | null;
+  amount_max: number | null;
+  staff_count: number | null;
+  declared_revenue: number | null;
+  means_description: string | null;
+}
+
+export interface CompanyFull {
+  company: {
+    id: string;
+    name: string;
+    legal_form: string | null;
+    company_type: string;
+    ice: string | null;
+    tax_id: string | null;
+    rc: string | null;
+    address: string | null;
+    city: string | null;
+    region: string | null;
+    phone: string | null;
+    website: string | null;
+    logo_url: string | null;
+  };
+  profile: CompanyProfile | null;
+  profile_completeness: number;
+  activities: { id: string; label: string; sector: string | null }[];
+  references: {
+    id: string;
+    title: string;
+    client_name: string | null;
+    year: number | null;
+    amount: number | null;
+  }[];
+  certifications: {
+    id: string;
+    name: string;
+    issuer: string | null;
+    expires_at: string | null;
+  }[];
+}
+
+export interface Member {
+  id: string;
+  user_id: string;
+  role: string;
+  is_active: boolean;
+  joined_at: string;
+  user_email: string | null;
+  user_name: string | null;
+}
+
+export interface Invitation {
+  id: string;
+  email: string;
+  role: string;
+  status: string;
+  expires_at: string;
+}
+
+export interface DashboardSummary {
+  profile_completeness: number;
+  members_count: number;
+  profile: {
+    activities_count: number;
+    references_count: number;
+    certifications_count: number;
+  };
+  tenders: { total: number; new: number; matched: number; deadlines_soon: number };
+  opportunities: { total: number; by_status: Record<string, number> };
 }
 
 export const api = {
@@ -83,4 +162,68 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ token, new_password: newPassword }),
     }),
+
+  getCompany: () => request<CompanyFull>("/companies/me"),
+
+  updateCompanyGeneral: (payload: Record<string, unknown>) =>
+    request<{ id: string }>("/companies/me/general", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  updateProfile: (payload: Record<string, unknown>) =>
+    request<CompanyProfile>("/companies/me/profile", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  addActivity: (label: string, sector?: string) =>
+    request<{ id: string }>("/companies/me/activities", {
+      method: "POST",
+      body: JSON.stringify({ label, sector }),
+    }),
+  deleteActivity: (id: string) =>
+    request<void>(`/companies/me/activities/${id}`, { method: "DELETE" }),
+
+  addReference: (payload: Record<string, unknown>) =>
+    request<{ id: string }>("/companies/me/references", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteReference: (id: string) =>
+    request<void>(`/companies/me/references/${id}`, { method: "DELETE" }),
+
+  addCertification: (payload: Record<string, unknown>) =>
+    request<{ id: string }>("/companies/me/certifications", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteCertification: (id: string) =>
+    request<void>(`/companies/me/certifications/${id}`, { method: "DELETE" }),
+
+  listMembers: () => request<Member[]>("/companies/me/members"),
+  updateMemberRole: (id: string, role: string) =>
+    request<Member>(`/companies/me/members/${id}/role?role=${role}`, { method: "PATCH" }),
+  removeMember: (id: string) =>
+    request<void>(`/companies/me/members/${id}`, { method: "DELETE" }),
+
+  listInvitations: () => request<Invitation[]>("/companies/me/invitations"),
+  inviteMember: (email: string, role: string) =>
+    request<{ invitation: Invitation; accept_url: string | null }>(
+      "/companies/me/invitations",
+      { method: "POST", body: JSON.stringify({ email, role }) }
+    ),
+  revokeInvitation: (id: string) =>
+    request<void>(`/companies/me/invitations/${id}`, { method: "DELETE" }),
+  acceptInvitation: (token: string) =>
+    request<{ id: string }>("/companies/invitations/accept", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    }),
+  invitationPreview: (token: string) =>
+    request<{ company_name: string; role: string; email_masked: string }>(
+      `/companies/invitations/preview/${token}`
+    ),
+
+  dashboardSummary: () => request<DashboardSummary>("/dashboard/summary"),
 };
