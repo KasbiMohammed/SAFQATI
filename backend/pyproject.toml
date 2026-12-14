@@ -1,0 +1,5 @@
+[project]
+name = "safqati-backend"
+version = "0.1.0"
+description = "Safqati backend - SaaS de veille et gestion des marches publics"
+requires-python = ">=3.12"
