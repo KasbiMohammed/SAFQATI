@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -9,6 +10,7 @@ from app.models.profile import (
     CompanyCertification,
     CompanyReference,
 )
+from app.models.tender import Tender
 from app.services.company import compute_profile_completeness
 
 
@@ -39,6 +41,28 @@ def dashboard_summary(db: Session, company_id: uuid.UUID) -> dict:
         .where(CompanyCertification.company_id == company_id)
     ) or 0
 
+    now = datetime.now(UTC)
+    week_ago = now - timedelta(days=7)
+    tenders_total = db.scalar(
+        select(func.count()).select_from(Tender).where(Tender.deleted_at.is_(None))
+    ) or 0
+    tenders_new = db.scalar(
+        select(func.count())
+        .select_from(Tender)
+        .where(Tender.deleted_at.is_(None), Tender.first_seen_at >= week_ago)
+    ) or 0
+    deadlines_soon = db.scalar(
+        select(func.count())
+        .select_from(Tender)
+        .where(
+            Tender.deleted_at.is_(None),
+            Tender.deadline.is_not(None),
+            Tender.deadline >= now,
+            Tender.deadline <= now + timedelta(days=14),
+            Tender.status == "open",
+        )
+    ) or 0
+
     return {
         "profile_completeness": compute_profile_completeness(db, company_id),
         "members_count": members,
@@ -47,12 +71,11 @@ def dashboard_summary(db: Session, company_id: uuid.UUID) -> dict:
             "references_count": references,
             "certifications_count": certifications,
         },
-        # Phase 3/5 domains — real zeros until tables exist
         "tenders": {
-            "total": 0,
-            "new": 0,
-            "matched": 0,
-            "deadlines_soon": 0,
+            "total": tenders_total,
+            "new": tenders_new,
+            "matched": 0,  # matching engine arrives in Phase 4
+            "deadlines_soon": deadlines_soon,
         },
         "opportunities": {
             "total": 0,

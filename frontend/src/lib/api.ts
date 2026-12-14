@@ -119,6 +119,34 @@ export interface Invitation {
   expires_at: string;
 }
 
+export interface Tender {
+  id: string;
+  reference: string | null;
+  object: string;
+  buyer_name: string | null;
+  procedure_type: string | null;
+  nature: string | null;
+  execution_location: string | null;
+  region: string | null;
+  city: string | null;
+  publication_date: string | null;
+  deadline: string | null;
+  estimated_amount: number | null;
+  status: string;
+  source_url: string | null;
+  documents_meta: string[];
+  is_demo: boolean;
+  is_favorite: boolean;
+}
+
+export interface TenderList {
+  items: Tender[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
 export interface DashboardSummary {
   profile_completeness: number;
   members_count: number;
@@ -226,4 +254,32 @@ export const api = {
     ),
 
   dashboardSummary: () => request<DashboardSummary>("/dashboard/summary"),
+
+  searchTenders: (params: Record<string, string | number | boolean | undefined>) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== "" && v !== null) qs.set(k, String(v));
+    });
+    return request<TenderList>(`/tenders?${qs.toString()}`);
+  },
+
+  getTender: (id: string) => request<Tender & { history: unknown[] }>(`/tenders/${id}`),
+
+  toggleFavorite: (id: string, favorite: boolean) =>
+    request<{ detail?: string } | undefined>(`/tenders/${id}/favorite`, {
+      method: favorite ? "POST" : "DELETE",
+    }),
+
+  importTendersCsv: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return fetch(`${API_BASE}/api/v1/tenders/import-file`, {
+      method: "POST",
+      credentials: "include",
+      body: form,
+    }).then(async (res) => {
+      if (!res.ok) throw new ApiError((await res.json().catch(() => ({}))).detail ?? `HTTP ${res.status}`, res.status);
+      return res.json() as Promise<{ created: number; duplicates: number; updated: number; errors: number }>;
+    });
+  },
 };

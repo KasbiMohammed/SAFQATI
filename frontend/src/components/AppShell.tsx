@@ -66,7 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav className="flex-1 space-y-1 p-3">
           {NAV_ITEMS.map((item) => {
             const active = pathname === item.href;
-            const disabled = ["/tenders", "/opportunities", "/documents"].includes(item.href);
+            const disabled = ["/opportunities", "/documents"].includes(item.href);
             return (
               <Link
                 key={item.href}
