@@ -54,6 +54,11 @@ def _parse_datetime(value) -> datetime | None:
         return None
     if isinstance(value, datetime):
         return value if value.tzinfo else value.replace(tzinfo=UTC)
+    try:
+        parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+    except ValueError:
+        pass
     d = _parse_date(value)
     if d:
         return datetime(d.year, d.month, d.day, tzinfo=UTC)
@@ -150,8 +155,11 @@ def import_rows(
     2. Fuzzy: same buyer + object similarity >= 0.9 + deadline within 7 days
        -> treated as duplicate of the existing tender.
     Existing duplicates refresh last_verified_at and log field changes.
+
+    Returns (stats, created_tenders) — created objects are pending in session.
     """
     stats = {"created": 0, "duplicates": 0, "updated": 0, "errors": 0}
+    created_tenders: list[Tender] = []
     now = datetime.now(UTC)
 
     for raw in rows:
@@ -239,13 +247,15 @@ def import_rows(
                 existing.last_verified_at = now
                 continue
 
-            db.add(Tender(**tender_data))
+            tender = Tender(**tender_data)
+            db.add(tender)
+            created_tenders.append(tender)
             stats["created"] += 1
         except Exception:
             stats["errors"] += 1
 
     db.commit()
-    return stats
+    return stats, created_tenders
 
 
 def _detect_changes(existing: Tender, new: dict) -> dict | None:

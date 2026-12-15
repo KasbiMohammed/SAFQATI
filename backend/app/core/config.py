@@ -19,8 +19,13 @@ class Settings(BaseSettings):
     session_cookie_name: str = "safqati_session"
     session_cookie_secure: bool = False
 
-    email_provider: str = "log"
+    email_provider: str = "log"  # "log" | "smtp"
     email_from: str = "no-reply@safqati.local"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_use_tls: bool = True
 
     ai_provider: str = "openai"
     openai_api_key: str = ""

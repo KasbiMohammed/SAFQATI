@@ -17,6 +17,7 @@ import { api, type AuthResponse } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { NotificationBell } from "@/components/NotificationBell";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -66,7 +67,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav className="flex-1 space-y-1 p-3">
           {NAV_ITEMS.map((item) => {
             const active = pathname === item.href;
-            const disabled = ["/opportunities", "/documents"].includes(item.href);
+            const disabled = item.href === "/documents";
             return (
               <Link
                 key={item.href}
@@ -105,6 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {auth.company?.name ?? auth.user.full_name}
           </div>
           <div className="flex items-center gap-3">
+            <NotificationBell />
             <LanguageSwitcher />
             <span className="hidden text-sm text-slate-600 sm:inline">
               {auth.user.full_name}

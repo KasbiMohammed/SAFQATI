@@ -13,7 +13,7 @@ import {
 } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, FileUp, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Briefcase, FileUp, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -52,6 +52,7 @@ export default function TenderDetailPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [error, setError] = useState("");
+  const [tracking, setTracking] = useState<"idle" | "done" | "exists">("idle");
 
   useEffect(() => {
     api
@@ -63,6 +64,16 @@ export default function TenderDetailPage() {
       .then(setMatch)
       .catch((e) => setMatchError(e.message));
   }, [id]);
+
+  const trackTender = async () => {
+    try {
+      await api.createOpportunity(id);
+      setTracking("done");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) setTracking("exists");
+      else setError(e instanceof Error ? e.message : "Erreur");
+    }
+  };
 
   const onUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -130,9 +141,21 @@ export default function TenderDetailPage() {
             {tender.buyer_name ?? "Acheteur non renseigné"}
           </p>
         </div>
-        <span className={cn("rounded-full px-3 py-1 text-sm", STATUS_STYLES[tender.status] ?? STATUS_STYLES.unknown)}>
-          {tender.status}
-        </span>
+        <div className="flex items-center gap-2">
+          {tracking === "idle" && (
+            <Button variant="secondary" onClick={trackTender}>
+              <Briefcase className="h-4 w-4" /> Suivre ce marché
+            </Button>
+          )}
+          {(tracking === "done" || tracking === "exists") && (
+            <Link href="/opportunities" className="text-sm text-primary underline">
+              {tracking === "done" ? "Ajouté au suivi ✓ — voir les opportunités" : "Déjà suivi — voir les opportunités"}
+            </Link>
+          )}
+          <span className={cn("rounded-full px-3 py-1 text-sm", STATUS_STYLES[tender.status] ?? STATUS_STYLES.unknown)}>
+            {tender.status}
+          </span>
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">

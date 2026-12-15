@@ -169,6 +169,38 @@ export interface MatchedTender {
   match: MatchResult;
 }
 
+export interface Opportunity {
+  id: string;
+  tender_id: string;
+  status: string;
+  notes: string | null;
+  amount: number | null;
+  created_by_id: string;
+  closed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  tender: Tender;
+}
+
+export interface OpportunityList {
+  items: Opportunity[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  tender_id: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
 export interface AnalysisRequirement {
   id: string;
   category: string;
@@ -349,6 +381,39 @@ export const api = {
   },
 
   getAnalysis: (id: string) => request<Analysis>(`/analyses/${id}`),
+
+  listOpportunities: (params: { status?: string; page?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.status) qs.set("status", params.status);
+    if (params.page) qs.set("page", String(params.page));
+    return request<OpportunityList>(`/opportunities?${qs.toString()}`);
+  },
+
+  createOpportunity: (tenderId: string, notes?: string, amount?: number) =>
+    request<Opportunity>("/opportunities", {
+      method: "POST",
+      body: JSON.stringify({ tender_id: tenderId, notes, amount }),
+    }),
+
+  updateOpportunity: (id: string, payload: { status?: string; notes?: string; amount?: number }) =>
+    request<Opportunity>(`/opportunities/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteOpportunity: (id: string) =>
+    request<void>(`/opportunities/${id}`, { method: "DELETE" }),
+
+  listNotifications: (unreadOnly = false) =>
+    request<AppNotification[]>(`/notifications${unreadOnly ? "?unread_only=true" : ""}`),
+
+  unreadCount: () => request<{ unread: number }>("/notifications/unread-count"),
+
+  markNotificationRead: (id: string) =>
+    request<void>(`/notifications/${id}/read`, { method: "POST" }),
+
+  markAllNotificationsRead: () =>
+    request<void>("/notifications/read-all", { method: "POST" }),
 
   toggleFavorite: (id: string, favorite: boolean) =>
     request<{ detail?: string } | undefined>(`/tenders/${id}/favorite`, {

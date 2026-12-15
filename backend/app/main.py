@@ -8,6 +8,7 @@ from app.api.v1 import ai as ai_routes
 from app.api.v1 import auth as auth_routes
 from app.api.v1 import companies as companies_routes
 from app.api.v1 import dashboard as dashboard_routes
+from app.api.v1 import pipeline as pipeline_routes
 from app.api.v1 import tenders as tenders_routes
 from app.core.config import get_settings
 from app.core.limiter import limiter
@@ -44,3 +45,4 @@ app.include_router(companies_routes.router, prefix=settings.api_v1_prefix)
 app.include_router(dashboard_routes.router, prefix=settings.api_v1_prefix)
 app.include_router(tenders_routes.router, prefix=settings.api_v1_prefix)
 app.include_router(ai_routes.router, prefix=settings.api_v1_prefix)
+app.include_router(pipeline_routes.router, prefix=settings.api_v1_prefix)

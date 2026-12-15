@@ -43,6 +43,14 @@ def dashboard_summary(db: Session, company_id: uuid.UUID) -> dict:
 
     now = datetime.now(UTC)
     week_ago = now - timedelta(days=7)
+    from app.models.opportunity import Opportunity
+
+    opp_by_status_rows = db.execute(
+        select(Opportunity.status, func.count())
+        .where(Opportunity.company_id == company_id)
+        .group_by(Opportunity.status)
+    ).all()
+    opp_by_status = {s: c for s, c in opp_by_status_rows}
     tenders_total = db.scalar(
         select(func.count()).select_from(Tender).where(Tender.deleted_at.is_(None))
     ) or 0
@@ -78,7 +86,7 @@ def dashboard_summary(db: Session, company_id: uuid.UUID) -> dict:
             "deadlines_soon": deadlines_soon,
         },
         "opportunities": {
-            "total": 0,
-            "by_status": {},
+            "total": sum(opp_by_status.values()),
+            "by_status": opp_by_status,
         },
     }

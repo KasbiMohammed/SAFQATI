@@ -42,6 +42,7 @@ from app.schemas.tender import (
     TenderSearchParams,
     TenderSourceOut,
 )
+from app.services import alerts as alerts_service
 from app.services import search as search_service
 from app.services import tender as tender_service
 
@@ -206,11 +207,15 @@ def _run_import(db: Session, parsed_rows: list[dict]) -> ImportResult:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "No rows provided")
 
     source = tender_service.get_or_create_manual_source(db)
-    stats = tender_service.import_rows(db, parsed_rows, source_id=source.id)
+    stats, created_tenders = tender_service.import_rows(db, parsed_rows, source_id=source.id)
     source.tenders_imported = (source.tenders_imported or 0) + stats["created"]
     source.last_sync_at = datetime.now(UTC)
     source.last_sync_status = "ok" if stats["errors"] == 0 else "partial"
     db.commit()
+    # Refresh created tenders so alerts see committed ids/dates
+    for t in created_tenders:
+        db.refresh(t)
+    alerts_service.dispatch_import_alerts(db, created_tenders)
     return ImportResult(**stats)
 
 

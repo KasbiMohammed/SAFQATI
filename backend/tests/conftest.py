@@ -43,9 +43,16 @@ def db(engine):
 
 @pytest.fixture(autouse=True)
 def clean_tenders(db):
-    """Tenders are global data shared across tests — reset before each test."""
-    from app.models.tender import Tender
+    """Tenders are global data shared across tests — reset before each test.
+    Notifications/opportunities reference tenders or accumulate per company."""
+    from app.models.notification import Notification
+    from app.models.opportunity import Opportunity
+    from app.models.tender import SavedSearch, SearchHistory, Tender
 
+    db.query(Notification).delete()
+    db.query(SearchHistory).delete()
+    db.query(SavedSearch).delete()
+    db.query(Opportunity).delete()
     db.query(Tender).delete()
     db.commit()
     yield
