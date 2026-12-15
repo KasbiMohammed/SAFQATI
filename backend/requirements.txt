@@ -10,3 +10,6 @@ argon2-cffi>=23.1,<26.0
 slowapi>=0.1.9,<1.0
 python-multipart>=0.0.9,<1.0
 httpx>=0.27,<1.0
+openai>=1.50,<2.0
+pypdf>=4.0,<6.0
+fpdf2>=2.7,<3.0

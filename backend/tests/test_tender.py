@@ -5,16 +5,6 @@ import pytest
 from tests.test_auth import register_payload
 
 
-@pytest.fixture(autouse=True)
-def clean_tenders(db):
-    """Tenders are global data shared across tests in the same DB — reset them."""
-    from app.models.tender import Tender
-
-    db.query(Tender).delete()
-    db.commit()
-    yield
-
-
 def register_client(client, **overrides):
     payload = register_payload(**overrides)
     resp = client.post("/api/v1/auth/register", json=payload)

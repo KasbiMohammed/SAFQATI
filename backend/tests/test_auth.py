@@ -13,7 +13,7 @@ def register_payload(**overrides):
         "email": f"user-{uuid.uuid4().hex[:8]}@example.com",
         "password": VALID_PASSWORD,
         "full_name": "Test User",
-        "company_name": "Test Company",
+        "company_name": f"Test Company {uuid.uuid4().hex[:6]}",
         "company_type": "company",
         "locale": "fr",
     }

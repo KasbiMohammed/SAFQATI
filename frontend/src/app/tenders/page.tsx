@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { api, ApiError, type Tender, type TenderList } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
@@ -176,9 +177,9 @@ export default function TendersPage() {
                     <tr key={item.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50">
                       <td className="px-4 py-3 font-mono text-xs">{item.reference ?? "—"}</td>
                       <td className="max-w-md px-4 py-3">
-                        <div className="truncate font-medium" title={item.object}>
+                        <Link href={`/tenders/${item.id}`} className="block truncate font-medium text-primary hover:underline" title={item.object}>
                           {item.object}
-                        </div>
+                        </Link>
                         {item.is_demo && (
                           <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-700">démo</span>
                         )}

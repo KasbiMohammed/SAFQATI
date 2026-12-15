@@ -41,6 +41,16 @@ def db(engine):
     session.close()
 
 
+@pytest.fixture(autouse=True)
+def clean_tenders(db):
+    """Tenders are global data shared across tests — reset before each test."""
+    from app.models.tender import Tender
+
+    db.query(Tender).delete()
+    db.commit()
+    yield
+
+
 @pytest.fixture()
 def client(engine):
     Session = sessionmaker(bind=engine)

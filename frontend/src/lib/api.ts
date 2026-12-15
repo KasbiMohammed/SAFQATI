@@ -132,11 +132,67 @@ export interface Tender {
   publication_date: string | null;
   deadline: string | null;
   estimated_amount: number | null;
+  provisional_guarantee: number | null;
+  final_guarantee_pct: number | null;
+  retention_pct: number | null;
+  execution_duration_days: number | null;
   status: string;
   source_url: string | null;
   documents_meta: string[];
   is_demo: boolean;
+  first_seen_at: string;
   is_favorite: boolean;
+}
+
+export interface TenderDetail extends Tender {
+  history: { changed_at: string; changes: Record<string, { before: unknown; after: unknown }> }[];
+}
+
+export interface MatchCriterion {
+  name: string;
+  score: number;
+  weight: number;
+  detail: string;
+  status: string;
+}
+
+export interface MatchResult {
+  tender_id: string;
+  global_score: number;
+  criteria: MatchCriterion[];
+  missing_info: string[];
+  disclaimer: string;
+}
+
+export interface MatchedTender {
+  tender: Tender;
+  match: MatchResult;
+}
+
+export interface AnalysisRequirement {
+  id: string;
+  category: string;
+  label: string;
+  value: string | null;
+  page: number | null;
+  excerpt: string | null;
+  confidence: number | null;
+  is_interpretation: boolean;
+}
+
+export interface Analysis {
+  id: string;
+  tender_id: string | null;
+  original_filename: string;
+  status: string;
+  provider: string | null;
+  ocr_used: boolean;
+  language_detected: string | null;
+  error: string | null;
+  created_at: string;
+  result?: Record<string, unknown> | null;
+  requirements?: AnalysisRequirement[];
+  file_size?: number;
 }
 
 export interface TenderList {
@@ -263,7 +319,36 @@ export const api = {
     return request<TenderList>(`/tenders?${qs.toString()}`);
   },
 
-  getTender: (id: string) => request<Tender & { history: unknown[] }>(`/tenders/${id}`),
+  getTender: (id: string) => request<TenderDetail>(`/tenders/${id}`),
+
+  tenderMatch: (id: string) => request<MatchResult>(`/tenders/${id}/match`),
+
+  topMatches: (limit = 10) => request<MatchedTender[]>(`/matching/top?limit=${limit}`),
+
+  semanticSearch: (q: string, limit = 20) =>
+    request<{ tender_id: string; score: number; reference: string | null; object: string; buyer_name: string | null; region: string | null; deadline: string | null }[]>(
+      `/ai/semantic-search`,
+      { method: "POST", body: JSON.stringify({ q, limit }) }
+    ),
+
+  uploadAnalysis: (file: File, tenderId?: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    if (tenderId) form.append("tender_id", tenderId);
+    return fetch(`${API_BASE}/api/v1/analyses`, {
+      method: "POST",
+      credentials: "include",
+      body: form,
+    }).then(async (res) => {
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new ApiError(body.detail ?? `HTTP ${res.status}`, res.status);
+      }
+      return res.json() as Promise<Analysis>;
+    });
+  },
+
+  getAnalysis: (id: string) => request<Analysis>(`/analyses/${id}`),
 
   toggleFavorite: (id: string, favorite: boolean) =>
     request<{ detail?: string } | undefined>(`/tenders/${id}/favorite`, {
