@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
-import { api, ApiError, type Tender, type TenderList } from "@/lib/api";
+import { api, ApiError, type SavedSearch, type Tender, type TenderList } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { Star, Upload, Search } from "lucide-react";
+import { Star, Upload, Search, Save, Bell, BellOff, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -39,6 +39,17 @@ export default function TendersPage() {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [error, setError] = useState("");
   const [importMsg, setImportMsg] = useState("");
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
+  const [showSaveForm, setShowSaveForm] = useState(false);
+  const [ssName, setSsName] = useState("");
+  const [ssAlert, setSsAlert] = useState(false);
+  const [ssMsg, setSsMsg] = useState("");
+
+  const loadSaved = useCallback(() => {
+    api.listSavedSearches().then(setSavedSearches).catch(() => {});
+  }, []);
+
+  useEffect(loadSaved, [loadSaved]);
 
   const load = useCallback(() => {
     const params: Record<string, string | number | boolean | undefined> = {
@@ -87,6 +98,53 @@ export default function TendersPage() {
     setFilters((f) => ({ ...f, [key]: e.target.value }));
   };
 
+  const hasFilters = Object.values(filters).some((v) => v !== "");
+
+  const saveSearch = async () => {
+    if (!ssName.trim()) return;
+    setSsMsg("");
+    const payload: Record<string, unknown> = {};
+    Object.entries(filters).forEach(([k, v]) => {
+      if (!v) return;
+      payload[k] = k === "amount_min" || k === "amount_max" ? parseInt(v, 10) : v;
+    });
+    try {
+      await api.createSavedSearch(ssName.trim(), payload, ssAlert);
+      setShowSaveForm(false);
+      setSsName("");
+      setSsAlert(false);
+      setSsMsg("Recherche sauvegardée ✓");
+      loadSaved();
+    } catch (e) {
+      setSsMsg(e instanceof ApiError ? e.message : t("common.error"));
+    }
+  };
+
+  const applySaved = (ss: SavedSearch) => {
+    const next: Record<string, string> = {};
+    Object.keys(filters).forEach((k) => {
+      const v = ss.filters[k];
+      next[k] = v === undefined || v === null ? "" : String(v);
+    });
+    setFilters((f) => ({ ...f, ...next }));
+    setPage(1);
+  };
+
+  const toggleAlert = async (ss: SavedSearch) => {
+    try {
+      await api.updateSavedSearch(ss.id, { is_alert_enabled: !ss.is_alert_enabled });
+      loadSaved();
+    } catch (e) {
+      setSsMsg(e instanceof ApiError ? e.message : t("common.error"));
+    }
+  };
+
+  const removeSaved = async (ss: SavedSearch) => {
+    if (!confirm(`Supprimer la recherche « ${ss.name} » ?`)) return;
+    await api.deleteSavedSearch(ss.id).catch(() => {});
+    loadSaved();
+  };
+
   return (
     <AppShell>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -98,6 +156,14 @@ export default function TendersPage() {
             <input type="file" accept=".csv" className="hidden" onChange={onImport} />
           </label>
           <Button
+            variant="secondary"
+            disabled={!hasFilters}
+            title={hasFilters ? "Sauvegarder les filtres actuels" : "Définissez d'abord des filtres"}
+            onClick={() => setShowSaveForm((v) => !v)}
+          >
+            <Save className="h-4 w-4" /> Sauvegarder
+          </Button>
+          <Button
             variant={favoritesOnly ? "primary" : "secondary"}
             onClick={() => { setFavoritesOnly(!favoritesOnly); setPage(1); }}
           >
@@ -107,6 +173,69 @@ export default function TendersPage() {
       </div>
       {importMsg && <p className="mb-4 text-sm text-slate-700">{importMsg}</p>}
       {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
+      {ssMsg && <p className="mb-4 text-sm text-slate-700">{ssMsg}</p>}
+
+      {/* Save search form */}
+      {showSaveForm && (
+        <Card className="mb-4">
+          <CardContent className="flex flex-wrap items-center gap-3 py-4">
+            <Input
+              className="max-w-xs"
+              placeholder="Nom de la recherche…"
+              value={ssName}
+              onChange={(e) => setSsName(e.target.value)}
+            />
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={ssAlert}
+                onChange={(e) => setSsAlert(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300"
+              />
+              <Bell className="h-4 w-4 text-slate-500" />
+              Alerter les nouveaux marchés correspondants
+            </label>
+            <Button onClick={saveSearch} disabled={!ssName.trim()}>
+              Enregistrer
+            </Button>
+            <Button variant="ghost" onClick={() => setShowSaveForm(false)}>
+              Annuler
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Saved searches */}
+      {savedSearches.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium uppercase text-muted">Recherches sauvegardées :</span>
+          {savedSearches.map((ss) => (
+            <span
+              key={ss.id}
+              className="inline-flex items-center gap-1 rounded-full bg-white py-1 ps-3 pe-1 text-sm ring-1 ring-slate-200"
+            >
+              <button onClick={() => applySaved(ss)} className="hover:text-primary" title="Appliquer ces filtres">
+                {ss.name}
+              </button>
+              <button
+                onClick={() => toggleAlert(ss)}
+                className={ss.is_alert_enabled ? "p-1 text-amber-500" : "p-1 text-slate-300 hover:text-amber-400"}
+                title={ss.is_alert_enabled ? "Alertes activées — cliquer pour désactiver" : "Activer les alertes"}
+                aria-label="Toggle alert"
+              >
+                {ss.is_alert_enabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
+              </button>
+              <button
+                onClick={() => removeSaved(ss)}
+                className="p-1 text-slate-300 hover:text-red-500"
+                aria-label="Supprimer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Filters */}
       <Card className="mb-4">

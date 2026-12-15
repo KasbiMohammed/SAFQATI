@@ -190,6 +190,14 @@ export interface OpportunityList {
   pages: number;
 }
 
+export interface SavedSearch {
+  id: string;
+  name: string;
+  filters: Record<string, unknown>;
+  is_alert_enabled: boolean;
+  created_at: string;
+}
+
 export interface AppNotification {
   id: string;
   type: string;
@@ -414,6 +422,23 @@ export const api = {
 
   markAllNotificationsRead: () =>
     request<void>("/notifications/read-all", { method: "POST" }),
+
+  listSavedSearches: () => request<SavedSearch[]>("/saved-searches"),
+
+  createSavedSearch: (name: string, filters: Record<string, unknown>, isAlertEnabled = false) =>
+    request<SavedSearch>("/saved-searches", {
+      method: "POST",
+      body: JSON.stringify({ name, filters, is_alert_enabled: isAlertEnabled }),
+    }),
+
+  updateSavedSearch: (id: string, payload: { name?: string; filters?: Record<string, unknown>; is_alert_enabled?: boolean }) =>
+    request<SavedSearch>(`/saved-searches/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteSavedSearch: (id: string) =>
+    request<void>(`/saved-searches/${id}`, { method: "DELETE" }),
 
   toggleFavorite: (id: string, favorite: boolean) =>
     request<{ detail?: string } | undefined>(`/tenders/${id}/favorite`, {

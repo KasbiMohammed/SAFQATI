@@ -1,10 +1,11 @@
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.limiter import limiter
 from app.models.tender import Tender
 from app.permissions.deps import CompanyContext, get_current_user, require_permission
 from app.models.user import User
@@ -25,7 +26,9 @@ router = APIRouter(tags=["ai"])
 
 
 @router.post("/ai/semantic-search", response_model=list[SemanticHitOut])
+@limiter.limit("20/minute")
 def semantic_search(
+    request: Request,
     payload: SemanticSearchRequest,
     ctx: CompanyContext = Depends(require_permission("tenders:read")),
     db: Session = Depends(get_db),
@@ -75,7 +78,9 @@ def tender_match(
 
 
 @router.get("/matching/top", response_model=list[MatchedTenderOut])
+@limiter.limit("30/minute")
 def top_matches(
+    request: Request,
     limit: int = Query(10, ge=1, le=50),
     min_score: float = Query(0.0, ge=0.0, le=100.0),
     ctx: CompanyContext = Depends(require_permission("matching:read")),
@@ -117,7 +122,9 @@ def top_matches(
 # --- Document analysis ---
 
 @router.post("/analyses", response_model=AnalysisOut, status_code=201)
+@limiter.limit("10/minute")
 async def create_analysis(
+    request: Request,
     file: UploadFile = File(...),
     tender_id: uuid.UUID | None = Form(default=None),
     ctx: CompanyContext = Depends(require_permission("analyses:run")),

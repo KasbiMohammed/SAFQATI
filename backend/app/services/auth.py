@@ -103,7 +103,7 @@ def set_session_cookie(response, token: str) -> None:
         key=settings.session_cookie_name,
         value=token,
         httponly=True,
-        secure=settings.session_cookie_secure,
+        secure=settings.session_cookie_secure or settings.is_production,
         samesite="lax",
         max_age=settings.access_token_ttl_minutes * 60,
         path="/",

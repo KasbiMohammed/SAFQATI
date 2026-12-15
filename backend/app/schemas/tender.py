@@ -75,6 +75,12 @@ class SavedSearchCreate(BaseModel):
     is_alert_enabled: bool = False
 
 
+class SavedSearchUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    filters: dict | None = None
+    is_alert_enabled: bool | None = None
+
+
 class SavedSearchOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

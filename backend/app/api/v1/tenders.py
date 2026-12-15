@@ -9,6 +9,7 @@ from fastapi import (
     File,
     HTTPException,
     Query,
+    Request,
     UploadFile,
     status,
 )
@@ -17,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.limiter import limiter
 from app.models.tender import (
     SavedSearch,
     SearchHistory,
@@ -36,6 +38,7 @@ from app.schemas.tender import (
     ImportResult,
     SavedSearchCreate,
     SavedSearchOut,
+    SavedSearchUpdate,
     TenderDetail,
     TenderListResponse,
     TenderOut,
@@ -220,7 +223,9 @@ def _run_import(db: Session, parsed_rows: list[dict]) -> ImportResult:
 
 
 @router.post("/tenders/import", response_model=ImportResult)
+@limiter.limit("30/minute")
 def import_tenders_json(
+    request: Request,
     body: ImportJsonBody,
     ctx: CompanyContext = Depends(require_permission("tenders:import")),
     db: Session = Depends(get_db),
@@ -230,7 +235,9 @@ def import_tenders_json(
 
 
 @router.post("/tenders/import-file", response_model=ImportResult)
+@limiter.limit("10/minute")
 async def import_tenders_csv(
+    request: Request,
     file: UploadFile = File(...),
     ctx: CompanyContext = Depends(require_permission("tenders:import")),
     db: Session = Depends(get_db),
@@ -287,6 +294,31 @@ def create_saved_search(
         is_alert_enabled=payload.is_alert_enabled,
     )
     db.add(ss)
+    db.commit()
+    db.refresh(ss)
+    return ss
+
+
+@router.patch("/saved-searches/{search_id}", response_model=SavedSearchOut)
+def update_saved_search(
+    search_id: uuid.UUID,
+    payload: SavedSearchUpdate,
+    ctx: CompanyContext = Depends(require_permission("tenders:read")),
+    db: Session = Depends(get_db),
+):
+    ss = db.scalar(
+        select(SavedSearch).where(
+            SavedSearch.id == search_id, SavedSearch.company_id == ctx.company.id
+        )
+    )
+    if ss is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Saved search not found")
+    if payload.name is not None:
+        ss.name = payload.name
+    if payload.filters is not None:
+        ss.filters = payload.filters
+    if payload.is_alert_enabled is not None:
+        ss.is_alert_enabled = payload.is_alert_enabled
     db.commit()
     db.refresh(ss)
     return ss

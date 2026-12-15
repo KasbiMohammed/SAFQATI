@@ -54,6 +54,9 @@ class TestAuthEnforcement:
     def test_protected_writes_require_auth(self, client):
         assert client.post("/api/v1/opportunities", json={"tender_id": str(uuid.uuid4())}).status_code == 401
         assert client.post("/api/v1/tenders/import", json={"rows": []}).status_code == 401
+        assert client.post("/api/v1/saved-searches", json={"name": "x", "filters": {}}).status_code == 401
+        assert client.patch(f"/api/v1/saved-searches/{uuid.uuid4()}", json={"name": "x"}).status_code == 401
+        assert client.delete(f"/api/v1/saved-searches/{uuid.uuid4()}").status_code == 401
         assert client.post("/api/v1/analyses").status_code in (401, 422)  # multipart w/o file -> 422 acceptable? must be 401 first
 
 

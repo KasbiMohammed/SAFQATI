@@ -168,6 +168,16 @@ class TestFavoritesAndSavedSearches:
         assert len(searches) == 1
         assert searches[0]["name"] == "Marchés IT Casa"
 
+        # PATCH: toggle alert + rename
+        resp = client.patch(
+            f"/api/v1/saved-searches/{ss_id}",
+            json={"name": "IT Casa + alerte", "is_alert_enabled": True},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["is_alert_enabled"] is True
+        assert resp.json()["name"] == "IT Casa + alerte"
+        assert resp.json()["filters"]["q"] == "informatique"
+
         assert client.delete(f"/api/v1/saved-searches/{ss_id}").status_code == 204
         assert client.get("/api/v1/saved-searches").json() == []
 
